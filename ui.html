@@ -1,0 +1,221 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flight Delay Board</title>
+<style>
+:root{--bg:#10233f;--panel:#18325a;--text:#f2f6fc;--dim:#a9bbd6;--amber:#ffc247}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:1.3rem;margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}h2{font-size:1.05rem;margin:24px 0 8px}
+#p{font:700 4.5rem/1.1 ui-monospace,monospace;color:var(--amber)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}label{font-size:.85rem;color:var(--dim)}
+input,select{box-sizing:border-box;width:100%;font:inherit;padding:8px;background:var(--panel);color:var(--text);border:1px solid #46679a;border-radius:4px}
+#lang{width:auto;padding:4px 8px}
+@media print{body{background:#fff;color:#000;max-width:none}button,label,details,#favs,#hist,#bak,#exp,#presets,#lang{display:none!important}h1,h2{color:#000}}
+body.light{--bg:#f4f7fb;--panel:#ffffff;--text:#10233f;--dim:#4a5f7d;--amber:#b36b00}
+body.light button{color:#ffffff}
+canvas{width:100%;touch-action:none;background:var(--panel)}td{padding:2px 24px 2px 0;font-variant-numeric:tabular-nums}
+small{color:var(--dim)}button{font:inherit;padding:10px 16px;background:var(--amber);color:#10233f;border:0;border-radius:4px;margin-right:8px}
+button.alt{background:var(--panel);color:var(--text);border:1px solid #46679a}
+th{text-align:left;padding-right:24px}#best{color:var(--amber);margin:8px 0 0;cursor:pointer}a{color:var(--text)}
+</style>
+<h1><span data-i="title">Flight Delay Board</span><select id="lang" aria-label="Language"><option value="en">English<option value="pa">ਪੰਜਾਬੀ<option value="hi">हिन्दी</select></h1>
+<div id="p">--</div><div id="note" data-i="ask">Choose your flight and check.</div>
+<h2 data-i="sec1">Your flight (US domestic)</h2>
+<div class="g">
+<label><span data-i="from">From</span><select id="from"></select></label><label><span data-i="to">To</span><select id="to"></select></label>
+<label><span data-i="air">Airline code</span><select id="air"></select></label><label><span data-i="date">Date</span><input id="date" type="date"></label>
+<label><span data-i="dep">Departure (local)</span><input id="dep" type="time" value="17:00"></label><label><span data-i="arr">Arrival (local)</span><input id="arr" type="time" value="19:00"></label>
+<label><span data-i="fno">Flight number (optional)</span><input id="fno" placeholder="AA123"></label>
+<label><span data-i="cx">Connection time (minutes, optional)</span><input id="cx" type="number" min="0"></label>
+<label><span data-i="note2">Note (optional)</span><input id="nt" placeholder=""></label>
+</div>
+<p id="presets"><button class="alt" data-t="07:00" data-i="pmor">Morning</button> <button class="alt" data-t="13:00" data-i="paft">Afternoon</button> <button class="alt" data-t="18:00" data-i="peve">Evening</button></p>
+<p><button id="go" data-i="go">Check delay chance</button><button id="share" class="alt" data-i="share">Share result</button><button id="ics" class="alt" data-i="ics">Add to calendar</button><button id="live" class="alt" data-i="live">Live status</button><button id="fav" class="alt" data-i="savefav">Save route as favourite</button> <button id="swp" class="alt" data-i="swap">Swap airports</button><button id="prn" class="alt" data-i="print">Print or save as PDF</button> <button id="rem" class="alt" data-i="remind">Remind me 3 hours before</button></p>
+<p><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input id="snd" type="checkbox" style="width:auto"> <span data-i="sound">Beep when done</span></label></p>
+<p><span data-i="fontsize" style="color:var(--dim)">Text size</span> <button id="fsm" class="alt">A−</button><button id="fsp" class="alt">A+</button> <button id="th" class="alt" data-i="theme">Light / dark</button></p>
+<p><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><span data-i="defair" style="color:var(--dim)">Default airline</span> <select id="defair" style="width:auto"></select></label></p>
+<p id="apn" style="color:var(--dim);margin:4px 0"></p>
+<table id="wx"></table>
+<p id="warn"></p>
+<p id="dur" style="margin:0 0 8px;color:var(--dim)"></p>
+<p id="conn" style="margin:0 0 8px;color:var(--amber)"></p>
+<h2 data-i="sec2">Delay chance by departure hour, next days</h2>
+<canvas id="c" width="600" height="420" aria-label="Rotatable 3D surface of delay chance"></canvas>
+<small data-i="drag">Drag to rotate. Hours 06 to 21, seven days from your date.</small>
+<p id="best"></p>
+<p id="bestday"></p>
+<p id="cd" style="color:var(--amber);margin:0 0 8px"></p>
+<h2 data-i="sec3">Exhaust gases for this flight (rough)</h2>
+<table id="gas"></table>
+<h2 data-i="airlines">Same route, other airlines</h2>
+<table id="alt"></table>
+<h2 data-i="daysec">Your time, day by day</h2>
+<table id="days"></table>
+<h2 data-i="favs">Favourite routes</h2>
+<p id="favs"></p>
+<h2 data-i="cmpsec">Compare favourites at your time</h2>
+<p><button id="cmp" class="alt" data-i="cmpbtn">Compare now</button></p>
+<table id="cmpt"></table>
+<h2 data-i="recent">Recent checks</h2>
+<table id="hist"></table>
+<h2 data-i="trend">Delay chance trend</h2>
+<canvas id="tr" width="600" height="140" style="width:100%;background:var(--panel)"></canvas>
+<p><button id="bak" class="alt" data-i="backup">Backup settings</button> <button id="rst" class="alt" data-i="reset">Reset saved data</button> <span data-i="restore" style="color:var(--dim)">Restore from backup</span> <input id="imp" type="file" accept=".json,application/json" style="width:auto;padding:4px"></p>
+<p><button id="exp" class="alt" data-i="export">Export recent checks (CSV)</button><button id="clr" class="alt" data-i="clear">Clear recent checks</button></p>
+<p><small id="info"></small></p>
+<details style="margin-bottom:12px"><summary data-i="howsum" style="cursor:pointer">How this number works</summary><p><small data-i="howtxt"></small></p></details>
+<p><small data-i="credit">Weather by Open-Meteo.com (CC BY 4.0). Flight history: US Bureau of Transportation Statistics.</small> <small data-i="disc">An estimate, not an airline status: check your airline.</small></p>
+<script>
+const M=/*MODEL*/null;
+const T={
+en:{title:"Flight Delay Board",ask:"Choose your flight and check.",sec1:"Your flight (US domestic)",from:"From",to:"To",air:"Airline code",date:"Date",dep:"Departure (local)",arr:"Arrival (local)",go:"Check delay chance",share:"Share result",sec2:"Delay chance by departure hour, next days",drag:"Drag to rotate. Hours 06 to 21, seven days from your date.",sec3:"Exhaust gases for this flight (rough)",recent:"Recent checks",none:"No checks yet",best:"Best departure time this week",same:"Choose two different airports.",fill:"Fill in the date and both times.",wait:"Getting the forecast…",err:"Could not get the weather. Check your internet and try again.",nofc:"No forecast for that date. Pick a date within the next 15 days.",chance:"chance of arriving more than 15 minutes late",avg:"average",peak:"Peak",credit:"Weather by Open-Meteo.com (CC BY 4.0). Flight history: US Bureau of Transportation Statistics.",disc:"An estimate, not an airline status: check your airline.",copied:"Copied to clipboard",wx:"Weather",gusts:"Gusts km/h",ics:"Add to calendar",airlines:"Same route, other airlines",w_wind:"Strong wind or gusts expected: possible delays.",w_snow:"Snow forecast at one end: possible delays.",w_rain:"Heavy rain expected: possible delays.",w_ok:"No big weather risks in the forecast.",w_best:"Lowest delay chance",better:"lower than your time",fno:"Flight number (optional)",bestday:"Calmest day this week (average)",daysec:"Your time, day by day",sound:"Beep when done",clear:"Clear recent checks",export:"Export recent checks (CSV)",fontsize:"Text size",theme:"Light / dark",defair:"Default airline",departsin:"Departs in",departed:"Already departed",dur:"Estimated flight time",shortwarn:"Your arrival time looks too early for this distance.",backup:"Backup settings",restore:"Restore from backup",badfile:"That file is not a valid backup.",live:"Live status",needno:"Type a flight number first.",note2:"Note (optional)",cx:"Connection time (minutes, optional)",cx1:"Under 45 minutes: a 15+ minute delay could make you miss the connection.",cx2:"Connection is 45 to 90 minutes and the delay chance is above 20%: have a backup plan.",cx3:"Connection time looks comfortable for this delay chance.",trend:"Delay chance trend",tip_cold:"Cold at one end: pack a warm layer.",tip_hot:"Very hot at one end: bring water and light clothes.",pmor:"Morning",paft:"Afternoon",peve:"Evening",reset:"Reset saved data",resetconf:"Tap again to erase all saved data",print:"Print or save as PDF",cmpsec:"Compare favourites at your time",cmpbtn:"Compare now",cmpnone:"Save some favourite routes first.",remind:"Remind me 3 hours before",remfar:"Set this reminder within 24 hours of departure (phone alarms only reach 24 hours ahead).",rempast:"That reminder time has already passed.",remdesk:"On desktop this works only while this page stays open.",swap:"Swap airports",howsum:"How this number works",favs:"Favourite routes",savefav:"Save route as favourite",saved:"Saved as favourite",howtxt:"It is the model estimate that your flight arrives more than 15 minutes late, based on past flights and the weather forecast. It does not know about air traffic control, crew or aircraft problems."},
+hi:{title:"फ़्लाइट देरी बोर्ड",ask:"अपनी फ़्लाइट चुनें और जाँच करें।",sec1:"आपकी फ़्लाइट (अमेरिका के अंदर)",from:"कहाँ से",to:"कहाँ तक",air:"एयरलाइन कोड",date:"तारीख",dep:"प्रस्थान (स्थानीय)",arr:"पहुँच (स्थानीय)",go:"देरी की संभावना जाँचें",share:"नतीजा साझा करें",sec2:"प्रस्थान घंटे के अनुसार देरी की संभावना",drag:"घुमाने के लिए खींचें। घंटे 06 से 21, आपकी तारीख से सात दिन।",sec3:"इस फ़्लाइट की उत्सर्जन गैसें (मोटे तौर पर)",recent:"पिछली जाँचें",none:"अभी कोई जाँच नहीं",best:"इस हफ़्ते सबसे अच्छा प्रस्थान समय",wait:"मौसम का पूर्वानुमान लिया जा रहा है…",err:"मौसम नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।",chance:"तय समय से 15 मिनट से ज़्यादा देरी से पहुँचने की संभावना",avg:"औसत",disc:"यह अनुमान है, एयरलाइन की असली स्थिति नहीं। अपनी एयरलाइन से पुष्टि करें।",trend:"देरी की संभावना का रुझान",w_ok:"पूर्वानुमान में कोई बड़ा मौसम खतरा नहीं।",w_rain:"भारी बारिश की संभावना: देरी हो सकती है।",w_wind:"तेज़ हवा या झोंकों की संभावना: देरी हो सकती है।",w_snow:"एक तरफ़ बर्फ़ का पूर्वानुमान: देरी हो सकती है।",tip_cold:"किसी एक जगह ठंड है: गर्म कपड़े साथ रखें।",tip_hot:"किसी एक जगह बहुत गर्मी है: पानी और हल्के कपड़े साथ रखें।"},
+pa:{title:"ਫਲਾਈਟ ਦੇਰੀ ਬੋਰਡ",ask:"ਆਪਣੀ ਫਲਾਈਟ ਚੁਣੋ ਅਤੇ ਜਾਂਚ ਕਰੋ।",sec1:"ਤੁਹਾਡੀ ਫਲਾਈਟ (ਅਮਰੀਕਾ ਅੰਦਰ)",from:"ਕਿੱਥੋਂ",to:"ਕਿੱਥੇ",air:"ਏਅਰਲਾਈਨ ਕੋਡ",date:"ਤਾਰੀਖ",dep:"ਰਵਾਨਗੀ (ਸਥਾਨਕ)",arr:"ਪਹੁੰਚ (ਸਥਾਨਕ)",go:"ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ ਜਾਂਚੋ",share:"ਨਤੀਜਾ ਸਾਂਝਾ ਕਰੋ",sec2:"ਰਵਾਨਗੀ ਘੰਟੇ ਮੁਤਾਬਕ ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ, ਅਗਲੇ ਦਿਨ",drag:"ਘੁਮਾਉਣ ਲਈ ਖਿੱਚੋ। ਘੰਟੇ 06 ਤੋਂ 21, ਤੁਹਾਡੀ ਤਾਰੀਖ ਤੋਂ ਸੱਤ ਦਿਨ।",sec3:"ਇਸ ਫਲਾਈਟ ਦੀਆਂ ਨਿਕਾਸੀ ਗੈਸਾਂ (ਮੋਟੇ ਤੌਰ 'ਤੇ)",recent:"ਪਿਛਲੀਆਂ ਜਾਂਚਾਂ",none:"ਅਜੇ ਕੋਈ ਜਾਂਚ ਨਹੀਂ",best:"ਇਸ ਹਫ਼ਤੇ ਸਭ ਤੋਂ ਵਧੀਆ ਰਵਾਨਗੀ ਸਮਾਂ",same:"ਦੋ ਵੱਖ-ਵੱਖ ਹਵਾਈ ਅੱਡੇ ਚੁਣੋ।",fill:"ਤਾਰੀਖ ਅਤੇ ਦੋਵੇਂ ਸਮੇਂ ਭਰੋ।",wait:"ਮੌਸਮ ਦੀ ਭਵਿੱਖਬਾਣੀ ਲਈ ਜਾ ਰਿਹਾ ਹੈ…",err:"ਮੌਸਮ ਨਹੀਂ ਮਿਲਿਆ। ਇੰਟਰਨੈੱਟ ਚੈੱਕ ਕਰਕੇ ਫਿਰ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",nofc:"ਉਸ ਤਾਰੀਖ ਦੀ ਭਵਿੱਖਬਾਣੀ ਨਹੀਂ। ਅਗਲੇ 15 ਦਿਨਾਂ ਵਿੱਚ ਤਾਰੀਖ ਚੁਣੋ।",chance:"ਤੈਅ ਸਮੇਂ ਤੋਂ 15 ਮਿੰਟ ਤੋਂ ਵੱਧ ਦੇਰੀ ਨਾਲ ਪਹੁੰਚਣ ਦੀ ਸੰਭਾਵਨਾ",avg:"ਔਸਤ",peak:"ਵੱਧ ਤੋਂ ਵੱਧ",credit:"ਮੌਸਮ: Open-Meteo.com (CC BY 4.0)। ਉਡਾਣ ਰਿਕਾਰਡ: US Bureau of Transportation Statistics।",disc:"ਇਹ ਅੰਦਾਜ਼ਾ ਹੈ, ਏਅਰਲਾਈਨ ਦੀ ਅਸਲ ਸਥਿਤੀ ਨਹੀਂ: ਆਪਣੀ ਏਅਰਲਾਈਨ ਤੋਂ ਪੁਸ਼ਟੀ ਕਰੋ।",copied:"ਕਲਿੱਪਬੋਰਡ 'ਤੇ ਕਾਪੀ ਹੋ ਗਿਆ",wx:"ਮੌਸਮ",gusts:"ਝੱਖੜ km/h",ics:"ਕੈਲੰਡਰ ਵਿੱਚ ਜੋੜੋ",airlines:"ਉਹੀ ਰਸਤਾ, ਹੋਰ ਏਅਰਲਾਈਨਾਂ",w_wind:"ਤੇਜ਼ ਹਵਾ ਜਾਂ ਝੱਖੜ ਦੀ ਸੰਭਾਵਨਾ: ਦੇਰੀ ਹੋ ਸਕਦੀ ਹੈ।",w_snow:"ਇੱਕ ਪਾਸੇ ਬਰਫ਼ ਦੀ ਭਵਿੱਖਬਾਣੀ: ਦੇਰੀ ਹੋ ਸਕਦੀ ਹੈ।",w_rain:"ਭਾਰੀ ਮੀਂਹ ਦੀ ਸੰਭਾਵਨਾ: ਦੇਰੀ ਹੋ ਸਕਦੀ ਹੈ।",w_ok:"ਭਵਿੱਖਬਾਣੀ ਵਿੱਚ ਕੋਈ ਵੱਡਾ ਮੌਸਮੀ ਖ਼ਤਰਾ ਨਹੀਂ।",w_best:"ਸਭ ਤੋਂ ਘੱਟ ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ",better:"ਤੁਹਾਡੇ ਸਮੇਂ ਨਾਲੋਂ ਘੱਟ",fno:"ਫਲਾਈਟ ਨੰਬਰ (ਵਿਕਲਪਿਕ)",bestday:"ਇਸ ਹਫ਼ਤੇ ਸਭ ਤੋਂ ਸ਼ਾਂਤ ਦਿਨ (ਔਸਤ)",daysec:"ਤੁਹਾਡਾ ਸਮਾਂ, ਹਰ ਦਿਨ ਮੁਤਾਬਕ",sound:"ਕੰਮ ਮੁਕਣ 'ਤੇ ਬੀਪ",clear:"ਪਿਛਲੀਆਂ ਜਾਂਚਾਂ ਮਿਟਾਓ",export:"ਪਿਛਲੀਆਂ ਜਾਂਚਾਂ CSV ਵਜੋਂ ਕੱਢੋ",fontsize:"ਲਿਖਤ ਦਾ ਆਕਾਰ",theme:"ਰੌਸ਼ਨ / ਗੂੜ੍ਹਾ",defair:"ਮੂਲ ਏਅਰਲਾਈਨ",departsin:"ਰਵਾਨਗੀ ਵਿੱਚ",departed:"ਰਵਾਨਾ ਹੋ ਚੁੱਕੀ",dur:"ਅੰਦਾਜ਼ਨ ਉਡਾਣ ਦਾ ਸਮਾਂ",shortwarn:"ਇਸ ਦੂਰੀ ਲਈ ਤੁਹਾਡਾ ਪਹੁੰਚ ਸਮਾਂ ਬਹੁਤ ਜਲਦੀ ਲੱਗਦਾ ਹੈ।",backup:"ਸੈਟਿੰਗਾਂ ਦਾ ਬੈਕਅੱਪ",restore:"ਬੈਕਅੱਪ ਤੋਂ ਬਹਾਲ ਕਰੋ",badfile:"ਇਹ ਫਾਈਲ ਸਹੀ ਬੈਕਅੱਪ ਨਹੀਂ ਹੈ।",live:"ਲਾਈਵ ਸਥਿਤੀ",needno:"ਪਹਿਲਾਂ ਫਲਾਈਟ ਨੰਬਰ ਲਿਖੋ।",note2:"ਨੋਟ (ਵਿਕਲਪਿਕ)",cx:"ਕਨੈਕਸ਼ਨ ਦਾ ਸਮਾਂ (ਮਿੰਟ, ਵਿਕਲਪਿਕ)",cx1:"45 ਮਿੰਟ ਤੋਂ ਘੱਟ: 15 ਮਿੰਟ ਜਾਂ ਵੱਧ ਦੀ ਦੇਰੀ ਕਨੈਕਸ਼ਨ ਖੁੰਝਾ ਸਕਦੀ ਹੈ।",cx2:"ਕਨੈਕਸ਼ਨ 45 ਤੋਂ 90 ਮਿੰਟ ਹੈ ਅਤੇ ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ 20% ਤੋਂ ਵੱਧ ਹੈ: ਬੈਕਅੱਪ ਯੋਜਨਾ ਰੱਖੋ।",cx3:"ਇਸ ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ ਲਈ ਕਨੈਕਸ਼ਨ ਦਾ ਸਮਾਂ ਠੀਕ ਲੱਗਦਾ ਹੈ।",trend:"ਦੇਰੀ ਦੀ ਸੰਭਾਵਨਾ ਦਾ ਰੁਝਾਨ",tip_cold:"ਇੱਕ ਪਾਸੇ ਠੰਢ: ਗਰਮ ਕੱਪੜੇ ਨਾਲ ਲਵੋ।",tip_hot:"ਇੱਕ ਪਾਸੇ ਬਹੁਤ ਗਰਮੀ: ਪਾਣੀ ਅਤੇ ਹਲਕੇ ਕੱਪੜੇ ਲਵੋ।",pmor:"ਸਵੇਰ",paft:"ਦੁਪਹਿਰ",peve:"ਸ਼ਾਮ",reset:"ਸਾਰਾ ਸੇਵ ਡਾਟਾ ਮਿਟਾਓ",resetconf:"ਸਾਰਾ ਡਾਟਾ ਮਿਟਾਉਣ ਲਈ ਫਿਰ ਟੈਪ ਕਰੋ",print:"ਛਾਪੋ ਜਾਂ PDF ਵਜੋਂ ਸੇਵ ਕਰੋ",cmpsec:"ਮਨਪਸੰਦ ਰਸਤੇ ਤੁਹਾਡੇ ਸਮੇਂ 'ਤੇ ਤੁਲਨਾ ਕਰੋ",cmpbtn:"ਹੁਣੇ ਤੁਲਨਾ ਕਰੋ",cmpnone:"ਪਹਿਲਾਂ ਕੁਝ ਮਨਪਸੰਦ ਰਸਤੇ ਸੇਵ ਕਰੋ।",remind:"3 ਘੰਟੇ ਪਹਿਲਾਂ ਯਾਦ ਦਿਵਾਓ",remfar:"ਰਵਾਨਗੀ ਤੋਂ 24 ਘੰਟਿਆਂ ਅੰਦਰ ਇਹ ਯਾਦ ਸੈੱਟ ਕਰੋ (ਫੋਨ ਅਲਾਰਮ 24 ਘੰਟੇ ਤੱਕ ਹੀ ਸੈੱਟ ਹੁੰਦੇ ਹਨ)।",rempast:"ਇਹ ਯਾਦ ਦਾ ਸਮਾਂ ਲੰਘ ਚੁੱਕਾ ਹੈ।",remdesk:"ਡੈਸਕਟਾਪ 'ਤੇ ਇਹ ਉਦੋਂ ਹੀ ਕੰਮ ਕਰਦੀ ਹੈ ਜਦੋਂ ਇਹ ਪੰਨਾ ਖੁੱਲ੍ਹਾ ਹੋਵੇ।",swap:"ਹਵਾਈ ਅੱਡੇ ਬਦਲੋ",howsum:"ਇਹ ਨੰਬਰ ਕਿਵੇਂ ਬਣਦਾ ਹੈ",favs:"ਮਨਪਸੰਦ ਰਸਤੇ",savefav:"ਰਸਤਾ ਮਨਪਸੰਦ ਵਿੱਚ ਸੇਵ ਕਰੋ",saved:"ਮਨਪਸੰਦ ਵਿੱਚ ਸੇਵ ਹੋ ਗਿਆ",howtxt:"ਇਹ ਮਾਡਲ ਦਾ ਅੰਦਾਜ਼ਾ ਹੈ ਕਿ ਪਿਛਲੀਆਂ ਉਡਾਣਾਂ ਅਤੇ ਮੌਸਮ ਦੀ ਭਵਿੱਖਬਾਣੀ ਦੇ ਆਧਾਰ 'ਤੇ ਤੁਹਾਡੀ ਫਲਾਈਟ 15 ਮਿੰਟ ਤੋਂ ਵੱਧ ਦੇਰੀ ਨਾਲ ਪਹੁੰਚੇਗੀ। ਇਹ ਏਅਰ ਟ੍ਰੈਫਿਕ ਕੰਟਰੋਲ, ਚਾਲਕ ਦਲ ਜਾਂ ਜਹਾਜ਼ ਦੀਆਂ ਸਮੱਸਿਆਵਾਂ ਨੂੰ ਨਹੀਂ ਜਾਣਦਾ।"}};
+let L=localStorage.getItem("fdbLang")||((navigator.language||"").startsWith("pa")?"pa":"en");
+const t=k=>(T[L][k]??T.en[k]);
+function applyLang(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));$("lang").value=L;renderHist();renderFavs()}
+function predict(x){let s=M.base;for(const t of M.trees){let n=t[0];while(n.length>1)n=t[x[n[0]]<=n[1]?n[2]:n[3]];s+=n[0]}return 1/(1+Math.exp(-s))}
+const F={CO2:12*44.01/170.34,H2O:13*18.015/170.34,NOx:.014,CO:.003,SO2:.0012,HC:.0004,Soot:.00003};
+const $=id=>document.getElementById(id);
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const wd=d=>new Date(d+"T00:00:00Z").toLocaleDateString(L==="pa"?"pa":"en",{weekday:"short",timeZone:"UTC"});
+const addDays=(s,n)=>new Date(Date.parse(s)+n*864e5).toISOString().slice(0,10);
+const miles=(a,b)=>{const r=Math.PI/180,[p,q]=a,[u,v]=b;const h=Math.sin((u-p)*r/2)**2+Math.cos(p*r)*Math.cos(u*r)*Math.sin((v-q)*r/2)**2;return 7917.6*Math.asin(Math.sqrt(h))};
+const AP={ATL:"Atlanta Hartsfield-Jackson",DFW:"Dallas/Fort Worth",DEN:"Denver",ORD:"Chicago O'Hare",LAX:"Los Angeles",CLT:"Charlotte",LAS:"Las Vegas Harry Reid",PHX:"Phoenix Sky Harbor",MCO:"Orlando",SEA:"Seattle-Tacoma",MIA:"Miami",IAH:"Houston Bush",JFK:"New York JFK",EWR:"Newark",SFO:"San Francisco",BOS:"Boston Logan",MSP:"Minneapolis-St Paul",DTW:"Detroit Metro",FLL:"Fort Lauderdale",LGA:"New York LaGuardia",PHL:"Philadelphia",SLC:"Salt Lake City",BWI:"Baltimore/Washington",DCA:"Washington Reagan",SAN:"San Diego",IAD:"Washington Dulles",TPA:"Tampa",BNA:"Nashville",AUS:"Austin-Bergstrom",MDW:"Chicago Midway"};
+const AIR={AA:"American Airlines",DL:"Delta",UA:"United",WN:"Southwest",AS:"Alaska",B6:"JetBlue",NK:"Spirit",F9:"Frontier",HA:"Hawaiian",G4:"Allegiant",MQ:"Envoy",OO:"SkyWest",YX:"Republic",OH:"PSA",YV:"Mesa",EV:"ExpressJet",QX:"Horizon","9E":"Endeavor"};
+const TZ={America_New_York:"ATL CLT MCO MIA JFK EWR BOS DTW FLL LGA PHL BWI DCA IAD TPA",America_Chicago:"DFW ORD IAH MSP BNA AUS MDW",America_Denver:"DEN SLC",America_Phoenix:"PHX",America_Los_Angeles:"LAX LAS SEA SFO SAN"};
+const zone=c=>Object.keys(TZ).find(z=>TZ[z].includes(c)).replace("_","/");
+// epoch ms for a wall-clock time at an airport, whatever time zone the phone is in
+function at(date,time,code){const want=Date.parse(`${date}T${time}:00Z`),f=new Intl.DateTimeFormat("sv-SE",{timeZone:zone(code),dateStyle:"short",timeStyle:"medium"});
+const off=x=>Date.parse(f.format(x).replace(" ","T")+"Z")-x;return want-off(want-off(want))}
+function span(){const f=currentForm(),b=at(f.date,f.dep,f.from);let e=at(f.date,f.arr,f.to);while(e<=b)e+=864e5;return[b,e]}
+const esc=v=>String(v).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const cache={};
+async function forecast(code){if(!cache[code]||Date.now()-cache[code].at>18e5){const[a,o]=M.airports[code];
+const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${a}&longitude=${o}&hourly=${M.wx}&timezone=auto&forecast_days=16`);
+if(!r.ok)throw Error("weather "+r.status);cache[code]={at:Date.now(),h:(await r.json()).hourly}}return cache[code].h}
+function weatherAt(h,date,hour){const i=h.time.indexOf(`${date}T${String(hour).padStart(2,"0")}:00`);if(i<0)return null;const v=M.wx.map(k=>h[k][i]);return v.includes(null)?null:v}
+let ang=0.7,surf=[],days=[],bestPick=null;
+function draw(){const c=$("c").getContext("2d");c.clearRect(0,0,600,420);if(surf.length<2)return;const top=Math.max(...surf.flat(),.01),J=surf.length-1;
+const P=(i,j)=>{const x=i/15-.5,y=j/J-.5,X=x*Math.cos(ang)-y*Math.sin(ang),Y=x*Math.sin(ang)+y*Math.cos(ang);return[300+X*380,260+Y*170-surf[j][i]/top*170,Y]};
+const q=[];for(let j=0;j<J;j++)for(let i=0;i<15;i++){const v=[P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)];q.push([v.reduce((s,p)=>s+p[2],0),surf[j][i]/top,v])}
+q.sort((a,b)=>a[0]-b[0]);for(const[,z,v]of q){c.beginPath();v.forEach((p,k)=>k?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=`hsl(${210-170*z} 85% ${45+15*z}%)`;c.fill();c.strokeStyle="#10233f";c.stroke()}
+c.fillStyle="#f2f6fc";c.font="16px system-ui";c.fillText(t("peak")+" "+Math.round(top*100)+"%",12,24);
+[[0,0,"06h"],[15,0,"21h"],[0,J,L==="pa"?"ਬਾਅਦ ਦੇ ਦਿਨ":"later days"]].forEach(([i,j,s])=>{const p=P(i,j);c.fillText(s,Math.min(p[0],490),p[1]+20)})}
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.15)}catch(e){}}
+const getFavs=()=>JSON.parse(localStorage.getItem("fdbFav")||"[]");
+function renderFavs(){const f=getFavs();$("favs").innerHTML=f.length?f.map((r,i)=>`<a href="#" data-f="${i}">${esc(r.from)} → ${esc(r.to)} (${esc(r.air)})</a>`).join(" · "):`<small>${t("none")}</small>`}
+$("favs").onclick=e=>{const i=e.target.dataset.f;if(i===undefined)return;e.preventDefault();const r=getFavs()[i];$("from").value=r.from;$("to").value=r.to;$("air").value=r.air};
+$("fav").onclick=()=>{const c=currentForm(),r={from:c.from,to:c.to,air:c.air};const f=[r,...getFavs().filter(x=>x.from!==r.from||x.to!==r.to||x.air!==r.air)].slice(0,6);localStorage.setItem("fdbFav",JSON.stringify(f));renderFavs();$("note").textContent=t("saved")};
+function tick(){const f=currentForm();if(!f.date||!f.dep){$("cd").textContent="";return}const ms=at(f.date,f.dep,f.from)-Date.now();if(ms<=0){$("cd").textContent=t("departed");return}const m=Math.floor(ms/6e4),d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;$("cd").textContent=`${t("departsin")}: ${d}d ${h}h ${mm}m`}
+setInterval(tick,6e4);
+const hist=()=>JSON.parse(localStorage.getItem("fdbHist")||"[]");
+function saveHist(e){const h=[e,...hist().filter(x=>!(x.from===e.from&&x.to===e.to&&x.date===e.date&&x.dep===e.dep&&x.arr===e.arr))].slice(0,5);localStorage.setItem("fdbHist",JSON.stringify(h));renderHist()}
+function drawTrend(){const c=$("tr").getContext("2d"),W=600,H=140;c.clearRect(0,0,W,H);const v=hist().map(e=>parseInt(e.p)).filter(x=>!isNaN(x)).reverse();if(v.length<2)return;
+c.strokeStyle="#ffc247";c.lineWidth=3;c.beginPath();v.forEach((y,i)=>{const x=20+i*(W-40)/(v.length-1),yy=H-20-(Math.min(100,y)/100)*(H-40);i?c.lineTo(x,yy):c.moveTo(x,yy)});c.stroke()}
+function renderHist(){drawTrend();const h=hist();$("hist").innerHTML=h.length?h.map((e,i)=>`<tr><td><a href="#" data-i="${i}">${esc(e.fno?e.fno+" ":"")}${esc(e.from)} → ${esc(e.to)}, ${esc(e.date)} ${esc(e.dep)}</a><td>${esc(e.p)}`).join(""):`<tr><td>${t("none")}`}
+function fillForm(e){$("fno").value=e.fno||"";$("nt").value=e.nt||"";$("from").value=e.from;$("to").value=e.to;$("air").value=e.air;$("date").value=e.date;$("dep").value=e.dep;$("arr").value=e.arr}
+function currentForm(){return{from:$("from").value,to:$("to").value,air:$("air").value,date:$("date").value,dep:$("dep").value,arr:$("arr").value,fno:$("fno").value.trim(),nt:$("nt").value.trim()}}
+async function checkInner(){const {from,to,date}=currentForm();
+const fail=k=>{$("p").textContent="--";$("p").style.color="";$("note").textContent=t(k);$("wx").innerHTML=$("gas").innerHTML=$("best").textContent=$("bestday").textContent=$("days").innerHTML=$("alt").innerHTML="";surf=[];days=[];draw()};
+if(from===to)return fail("same");
+if(!date||!$("dep").value||!$("arr").value)return fail("fill");
+$("note").textContent=t("wait");
+let o,d;try{[o,d]=await Promise.all([forecast(from),forecast(to)])}catch(e){return fail("err")}
+const dep=+$("dep").value.replace(":",""),arr=+$("arr").value.replace(":",""),dist=miles(M.airports[from],M.airports[to]);
+const rate=(k,v)=>M.rates[k][v]??M.average, mins=x=>Math.floor(x/100)*60+x%100, gap=mins(arr)-mins(dep);
+const run=(day,dp,ar,air=$("air").value)=>{const a=weatherAt(o,day,Math.floor(dp/100)),b=weatherAt(d,ar<dp?addDays(day,1):day,Math.floor(ar/100));if(!a||!b)return null;
+const t0=new Date(day+"T00:00:00Z");return{a,b,p:predict([t0.getUTCMonth()+1,t0.getUTCDay()||7,dp,ar,dist,rate("Reporting_Airline",air),rate("Origin",from),rate("Dest",to),...a,...b])}};
+const now=run(date,dep,arr);if(!now)return fail("nofc");
+$("p").textContent=Math.round(100*now.p)+"%";$("p").style.color=now.p<.2?"#7ee787":now.p<.4?"#ffc247":"#ff7b72";$("note").textContent=`${t("chance")} (${t("avg")} ${Math.round(100*M.average)}%)`;
+const names=L==="pa"?["ਤਾਪਮਾਨ °C","ਮੀਂਹ mm","ਬਰਫ਼ cm","ਬੱਦਲ %","ਹਵਾ km/h",t("gusts")]:["Temperature °C","Rain mm","Snow cm","Cloud %","Wind km/h","Gusts km/h"];
+$("apn").textContent=`${AP[from]} → ${AP[to]} · ${AIR[$("air").value]||$("air").value}`;
+$("wx").innerHTML=`<tr><th>${t("wx")}<th>${from}<th>${to}`+names.map((n,i)=>`<tr><td>${n}<td>${now.a[i]}<td>${now.b[i]}`).join("");
+surf=[];days=[];for(let n=0;n<7;n++){const row=[],day=addDays(date,n);for(let h=6;h<22;h++){const m=((h*60+gap)%1440+1440)%1440,r=run(day,h*100,Math.floor(m/60)*100+m%60);if(r)row.push(r.p)}if(row.length===16){surf.push(row);days.push(day)}}
+draw();
+let bv=2,bi=null;surf.forEach((row,n)=>row.forEach((v,k)=>{if(v<bv){bv=v;bi=[days[n],String(k+6).padStart(2,"0")+":00"]}}));
+bestPick=bi?{d:bi[0],h:bi[1]}:null;
+const dayAvg=surf.map((row,n)=>({d:days[n],v:row.reduce((a,b)=>a+b,0)/row.length})).sort((a,b)=>a.v-b.v);
+$("bestday").textContent=dayAvg.length?`${t("bestday")}: ${wd(dayAvg[0].d)} ${dayAvg[0].d} (${Math.round(dayAvg[0].v*100)}%)`:"";$("best").textContent=bi?`${t("best")}: ${bi[0]} ${bi[1]} (${Math.round(bv*100)}%)`+(bv<now.p-.02?" · "+t("better"):""):"";
+const fuel=dist*1.609344*3;$("gas").innerHTML=Object.entries(F).map(([g,f])=>`<tr><td>${g}<td>${(fuel*f).toLocaleString(L==="pa"?"pa":"en",{maximumFractionDigits:1})} kg`).join("");
+const [wa,wb]=[now.a,now.b],w=[];
+if(Math.max(wa[4],wb[4],wa[5],wb[5])>50)w.push(t("w_wind"));
+if(wa[2]>0||wb[2]>0)w.push(t("w_snow"));
+if(wa[1]>5||wb[1]>5)w.push(t("w_rain"));
+if(Math.min(wa[0],wb[0])<5)w.push(t("tip_cold"));if(Math.max(wa[0],wb[0])>32)w.push(t("tip_hot"));
+$("warn").textContent=w.length?w.join(" "):t("w_ok");
+const estH=dist/480+.5,[dp0,ar0]=span(),gotH=(ar0-dp0)/36e5;
+$("dur").textContent=`${t("dur")}: ~${Math.floor(estH)}h ${Math.round((estH%1)*60)}m`+(gotH<estH*.7?" · "+t("shortwarn"):"");
+const cxm=+$("cx").value;$("conn").textContent=cxm?(cxm<45?t("cx1"):cxm<90&&now.p>.2?t("cx2"):t("cx3")):"";
+const ranked=Object.keys(M.rates.Reporting_Airline).map(c=>({c,p:run(date,dep,arr,c).p})).sort((x,y)=>x.p-y.p).slice(0,8);
+$("alt").innerHTML=ranked.map((r,i)=>`<tr><td>${r.c}${i===0?" ✓ "+t("w_best"):""}<td>${Math.round(100*r.p)}%`).join("");
+const dayRows=[];for(let n=0;n<7;n++){const dd=addDays(date,n),r=run(dd,dep,arr);if(r)dayRows.push(`<tr data-d="${dd}" style="cursor:pointer"><td>${wd(dd)} ${dd}<td>${Math.round(100*r.p)}%`)}
+$("days").innerHTML=dayRows.join("");
+tick();saveHist({...currentForm(),p:Math.round(100*now.p)+"%"});if($("snd").checked)beep();localStorage.setItem("fdbLast",JSON.stringify(currentForm()))}
+let busy=false;
+async function check(){if(busy)return;busy=true;$("go").disabled=true;try{await checkInner()}finally{busy=false;$("go").disabled=false}}
+const opts=a=>a.map(v=>`<option>${v}`).join("");
+$("from").innerHTML=$("to").innerHTML=opts(Object.keys(M.airports).sort());
+$("air").innerHTML=opts(Object.keys(M.rates.Reporting_Airline).sort());
+$("defair").innerHTML=$("air").innerHTML;$("defair").value=localStorage.getItem("fdbDefAir")||$("air").options[0].value;$("defair").onchange=e=>localStorage.setItem("fdbDefAir",e.target.value);
+$("date").value=$("date").min=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles"}).format(new Date());$("date").max=addDays($("date").min,15);
+const last=JSON.parse(localStorage.getItem("fdbLast")||"null");
+if(last&&last.date>=$("date").min&&last.date<=$("date").max)fillForm(last);else{$("from").value="ATL";$("to").value="ORD";$("air").value=localStorage.getItem("fdbDefAir")||$("air").value}
+$("info").textContent=`Trained on ${M.info.from} to ${M.info.to}. Test ROC-AUC ${M.info.auc}; Brier ${M.info.brier} (guessing the average: ${M.info.brier_baseline}).`;
+$("lang").onchange=e=>{L=e.target.value;localStorage.setItem("fdbLang",L);applyLang()};
+$("hist").onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;e.preventDefault();const h=hist()[i];fillForm(h);check()};
+$("share").onclick=async()=>{const txt=`${$("from").value}→${$("to").value} ${$("date").value} ${$("dep").value}: ${$("p").textContent}`;
+if(window.AndroidBridge){AndroidBridge.shareText(txt);return}
+try{if(navigator.share)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);$("note").textContent=t("copied")}}catch(e){}};
+$("go").onclick=check;
+$("live").onclick=()=>{const n=$("fno").value.trim().replace(/\s+/g,"").toUpperCase();if(!n){$("note").textContent=t("needno");return}window.open(`https://flightaware.com/live/flight/${encodeURIComponent(n)}`,"_blank")};
+$("snd").checked=localStorage.getItem("fdbSnd")!=="off";$("snd").onchange=e=>localStorage.setItem("fdbSnd",e.target.checked?"on":"off");
+$("clr").onclick=()=>{localStorage.removeItem("fdbHist");renderHist()};
+let zoom=+(localStorage.getItem("fdbZoom")||1);const setZoom=z=>{zoom=Math.min(1.4,Math.max(.8,Math.round(z*10)/10));document.body.style.zoom=zoom;localStorage.setItem("fdbZoom",zoom)};
+setZoom(zoom);$("fsm").onclick=()=>setZoom(zoom-.1);$("fsp").onclick=()=>setZoom(zoom+.1);
+const applyTheme=()=>{const th=localStorage.getItem("fdbTheme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.body.classList.toggle("light",th==="light")};applyTheme();
+$("th").onclick=()=>{const cur=document.body.classList.contains("light")?"light":"dark";localStorage.setItem("fdbTheme",cur==="light"?"dark":"light");applyTheme()};
+const KEYS=["fdbFav","fdbHist","fdbLang","fdbTheme","fdbZoom","fdbSnd","fdbDefAir","fdbLast"];
+$("bak").onclick=()=>{const o={};KEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)o[k]=v});const txt=JSON.stringify(o,null,1);
+if(window.AndroidBridge){AndroidBridge.shareText(txt);return}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download="flight-board-backup.json";a.click()};
+if(window.AndroidBridge){$("imp").style.display="none";document.querySelector('[data-i="restore"]').style.display="none"}
+$("imp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());KEYS.forEach(k=>{if(typeof o[k]==="string")localStorage.setItem(k,o[k])});location.reload()}catch(x){$("note").textContent=t("badfile")}};
+if(window.AndroidBridge)$("prn").style.display="none";
+$("prn").onclick=()=>window.print();
+document.querySelectorAll("input[type=time],input[type=number],input#fno,input#nt").forEach(el=>el.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();check()}}));
+$("swp").onclick=()=>{const a=$("from").value;$("from").value=$("to").value;$("to").value=a};
+$("days").onclick=e=>{const r=e.target.closest("tr");if(!r||!r.dataset.d)return;$("date").value=r.dataset.d;check()};
+$("rem").onclick=()=>{const f=currentForm();if(!f.date||!f.dep){$("note").textContent=t("fill");return}
+const dep=at(f.date,f.dep,f.from),rem=new Date(dep-3*36e5),ms=rem-Date.now();
+if(ms<=0){$("note").textContent=t("rempast");return}
+if(window.AndroidBridge){if(ms>864e5){$("note").textContent=t("remfar");return}
+AndroidBridge.setAlarm(rem.getHours(),rem.getMinutes(),`${f.fno?f.fno+" ":""}${f.from} to ${f.to}: depart in 3 hours`);$("note").textContent=`${t("remind")}: ${String(rem.getHours()).padStart(2,"0")}:${String(rem.getMinutes()).padStart(2,"0")}`;return}
+if(!("Notification" in window)){$("note").textContent=t("remdesk");return}
+Notification.requestPermission().then(p=>{if(p!=="granted"){$("note").textContent=t("remdesk");return}setTimeout(()=>new Notification(`${f.from} to ${f.to}`,{body:t("remind")}),ms);$("note").textContent=t("remdesk")})};
+const rateOf=(k,v)=>M.rates[k][v]??M.average;
+$("cmp").onclick=async()=>{const favs=getFavs();if(!favs.length){$("cmpt").innerHTML=`<tr><td>${t("cmpnone")}`;return}
+const date=$("date").value,dep=+$("dep").value.replace(":",""),arr=+$("arr").value.replace(":",""),t0=new Date(date+"T00:00:00Z");
+if(!date||!$("dep").value||!$("arr").value){$("note").textContent=t("fill");return}
+$("cmpt").innerHTML="";
+const rows=await Promise.all(favs.map(async r=>{try{const[o,d]=await Promise.all([forecast(r.from),forecast(r.to)]);
+const a=weatherAt(o,date,Math.floor(dep/100)),b=weatherAt(d,arr<dep?addDays(date,1):date,Math.floor(arr/100));if(!a||!b)return[`${r.from} → ${r.to} (${r.air})`,"—"];
+const dist=miles(M.airports[r.from],M.airports[r.to]);
+const p=predict([t0.getUTCMonth()+1,t0.getUTCDay()||7,dep,arr,dist,rateOf("Reporting_Airline",r.air),rateOf("Origin",r.from),rateOf("Dest",r.to),...a,...b]);
+return[`${r.from} → ${r.to} (${r.air})`,Math.round(100*p)+"%"]}catch(e){return[`${r.from} → ${r.to} (${r.air})`,"—"]}}));
+$("cmpt").innerHTML=rows.map(([n,p])=>`<tr><td>${n}<td>${p}`).join("")};
+let armed=false;$("rst").onclick=()=>{if(!armed){armed=true;$("rst").textContent=t("resetconf");setTimeout(()=>{armed=false;$("rst").textContent=t("reset")},4000);return}KEYS.forEach(k=>localStorage.removeItem(k));location.reload()};
+$("exp").onclick=()=>{const h=hist();if(!h.length){$("note").textContent=t("none");return}
+const q=v=>`"${String(v).replace(/"/g,'""')}"`;
+const txt=["flight,from,to,airline,date,departure,arrival,delay_chance,note",...h.map(e=>[e.fno||"",e.from,e.to,e.air,e.date,e.dep,e.arr,e.p,e.nt||""].map(q).join(","))].join("\n");
+if(window.AndroidBridge){AndroidBridge.shareText(txt);return}
+const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/csv"}));a.download="flight-checks.csv";a.click()};
+document.querySelectorAll("#presets button").forEach(b=>b.onclick=()=>{$("dep").value=b.dataset.t;tick()});
+$("best").onclick=()=>{if(!bestPick)return;$("date").value=bestPick.d;$("dep").value=bestPick.h;check()};
+$("ics").onclick=()=>{const f=currentForm();if(!f.date||!f.dep||!f.arr){$("note").textContent=t("fill");return}
+const[b,e]=span(),title=`${f.fno?f.fno+" ":""}${f.from} to ${f.to} (${f.air}) ${$("p").textContent}`;
+if(window.AndroidBridge){AndroidBridge.addToCalendar(title,String(b),String(e));return}
+const z=x=>new Date(x).toISOString().replace(/[-:]|\.\d{3}/g,"");
+const txt=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//FlightDelayBoard//EN","BEGIN:VEVENT",`UID:${b}-${f.from}-${f.to}@flightdelayboard`,`DTSTAMP:${z(Date.now())}`,`DTSTART:${z(b)}`,`DTEND:${z(e)}`,`SUMMARY:${title}`,`DESCRIPTION:${t("chance")}: ${$("p").textContent}`,"END:VEVENT","END:VCALENDAR"].join("\r\n");
+const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/calendar"}));a.download="flight.ics";a.click()};
+let lastX=null;const cv=$("c");cv.onpointerdown=e=>{lastX=e.clientX;cv.setPointerCapture(e.pointerId)};cv.onpointerup=cv.onpointercancel=()=>lastX=null;
+cv.onpointermove=e=>{if(lastX!==null){ang+=(e.clientX-lastX)/100;lastX=e.clientX;draw()}};
+applyLang();tick();
+</script></html>
