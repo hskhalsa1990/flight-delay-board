@@ -1,0 +1,45 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 1 * *"   # 06:00 UTC on the 1st of every month: refresh the model
+# Only two products are built: an Android APK and a Windows EXE.
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pandas scikit-learn
+      - run: python train.py
+      - uses: actions/upload-artifact@v4
+        with: {name: model-app, path: app.html, retention-days: 1, if-no-files-found: error}
+  android:
+    needs: model
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: model-app}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: "8.9"}
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: FlightDelayBoard-Android-APK, path: build/outputs/apk/debug/*.apk, if-no-files-found: error}
+  windows:
+    needs: model
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: model-app}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --noconsole --name FlightDelayBoard --add-data "app.html;." desktop.py
+      - uses: actions/upload-artifact@v4
+        with: {name: FlightDelayBoard-Windows-EXE, path: dist/FlightDelayBoard.exe, if-no-files-found: error}
