@@ -1,7 +1,7 @@
 """Download 12 recent months of US flight data (BTS) and matching weather (Open-Meteo),
 train the delay model and write app.html.  Run: python train.py
 """
-import datetime as dt, io, json, math, time, urllib.error, urllib.request, zipfile
+import datetime as dt, http.client, io, json, math, time, urllib.error, urllib.request, zipfile
 from pathlib import Path
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -25,15 +25,19 @@ COLS = (["Month", "DayOfWeek", "CRSDepTime", "CRSArrTime", "Distance", *RATES.va
         + [f"o_{w}" for w in WX] + [f"d_{w}" for w in WX])
 USE = ["FlightDate", "Month", "DayOfWeek", "CRSDepTime", "CRSArrTime", "Distance", "ArrDelay", *RATES]
 
-def get(url, tries=4):
+def get(url, tries=6):
+    """Download with retries: slow or busy servers often work on a later try."""
     for i in range(tries):
         try:
-            with urllib.request.urlopen(url, timeout=300) as r:
+            with urllib.request.urlopen(url, timeout=120) as r:
                 return r.read()
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or i == tries - 1:
+        except (OSError, http.client.HTTPException) as e:  # timeouts, resets, HTTP errors
+            code = getattr(e, "code", None)
+            if i == tries - 1 or (code and code != 429 and code < 500):
                 raise
-            time.sleep(65)  # rate limit: wait and retry
+            wait = 65 if code == 429 else 15 * (i + 1)
+            print(f"retry {i + 1} in {wait}s: {e}", flush=True)
+            time.sleep(wait)
 
 def flights(months=12):
     frames, day = [], dt.date.today().replace(day=1)
